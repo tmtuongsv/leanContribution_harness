@@ -1,3 +1,9 @@
 /target/
 /reports/
+/tmp/
+/items/*/report/
+/items/*/.lake/
+/.lake/
+/.cache/
+*.olean
 

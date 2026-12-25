@@ -274,6 +274,58 @@ Lưu ý: proof scan không thay thế `#print axioms` hoặc comparator.
 
 `inconclusive` không bao giờ được coi là pass.
 
+## Tổ chức Rust và Lean trong workspace
+
+Hai toolchain dùng cây thư mục và output riêng:
+
+```text
+leanContribution_harness/
+  Cargo.toml          Rust package
+  Cargo.lock          Rust dependency lock
+  src/                Rust CLI
+  target/             Cargo build output, không commit
+
+  SPEC.md             quy tắc dự án
+  README.md           hướng dẫn sử dụng
+  items/              Lean work items
+    <name>/
+      item.md
+      Challenge.lean
+      Solution.lean
+      config.json
+      report/       LCH report, không commit
+
+  tmp/                Lean/Rust scratch file tạm, không commit
+```
+
+Quy tắc phân tách:
+
+- Cargo chỉ quản lý Rust dependency trong `Cargo.toml` và `Cargo.lock`.
+- Lean chỉ quản lý source trong `items/<name>/`; không đặt Lean source trong `src/`.
+- `target/`, `tmp/`, `*.olean`, `.lake/` và report verification không commit.
+- Không chạy `cargo clean` để xóa file Lean hoặc ngược lại.
+- Không thêm Lake project chung ở root trừ khi workspace thực sự cần chạy Lean
+  module. Khi đó Lake project phải nằm dưới work item hoặc một thư mục riêng,
+  không xen lẫn với Rust package.
+- Lean toolchain và Lake dependencies thuộc work item hoặc external Mathlib fork.
+  Rust toolchain không tham gia build Lean.
+- Dùng `lean-toolchain` chỉ trong thư mục Lean project thực sự được pin.
+  Không đặt Lean toolchain tại root để Cargo hoặc LCH vô tình thay đổi.
+
+### Scratch Lean file
+
+File thử nhanh có thể đặt trong `tmp/`, ví dụ `tmp/<name>.lean`.
+Thư mục này là scratch và không thuộc work item; không chạy verification hoặc
+commit các file trong đó.
+
+Khi file scratch trở thành work item thật:
+
+1. chạy `lch init <name>`;
+2. chuyển statement đã review vào `Challenge.lean`;
+3. chuyển proof đang làm sang `Solution.lean`;
+4. điền `item.md` và `config.json`;
+5. xóa hoặc giữ scratch cục bộ trong `tmp/` để tiếp tục tham chiếu.
+
 ## Report
 
 Mỗi lần verify ghi hai file:
