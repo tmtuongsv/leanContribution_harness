@@ -367,6 +367,37 @@ giữa hai toolchain. Khi tạo work item thực tế, pin cùng một Lean và 
 revision trong `lean-toolchain`/Lake manifest của work item hoặc external
 Mathlib fork.
 
+Để dùng environment này trong mọi terminal và VS Code được mở từ shell,
+cấu hình sau đã được thêm vào `~/.bashrc`:
+
+```bash
+export ELAN_HOME="$HOME/.elan"
+export PATH="$ELAN_HOME/bin:$PATH"
+export ELAN_TOOLCHAIN="leanprover/lean4:v4.36.0"
+
+if [ -d "/home/tmt/lean_workspace" ] && command -v lake >/dev/null 2>&1; then
+  LEAN_PATH_FROM_LAKE="$(cd /home/tmt/lean_workspace && lake env printenv LEAN_PATH 2>/dev/null)"
+  if [ -n "$LEAN_PATH_FROM_LAKE" ]; then
+    export LEAN_PATH="$LEAN_PATH_FROM_LAKE"
+  fi
+  unset LEAN_PATH_FROM_LAKE
+fi
+```
+
+Sau khi sửa `.bashrc`, nạp lại bằng:
+
+```bash
+source ~/.bashrc
+lean --version
+lake env printenv LEAN_PATH
+```
+
+Mở VS Code từ cùng terminal để extension kế thừa environment:
+
+```bash
+code /data/Harness/leanContribution_harness
+```
+
 ## Report
 
 Mỗi lần verify ghi hai file:
