@@ -326,6 +326,47 @@ Khi file scratch trở thành work item thật:
 4. điền `item.md` và `config.json`;
 5. xóa hoặc giữ scratch cục bộ trong `tmp/` để tiếp tục tham chiếu.
 
+### Thư viện Lean và Mathlib đã cài
+
+Máy này đã có Mathlib, không cần chạy `lake update` hoặc tải thêm package
+khi dùng workspace hiện hữu.
+
+- Lean executable: `/home/tmt/.elan/bin/lean`
+- Lake executable: `/home/tmt/.elan/bin/lake`
+- Elan: `/home/tmt/.elan/bin/elan`
+- Toolchain Lean đang hiện hành: `leanprover/lean4:v4.37.1`
+- Toolchain pinned trong workspace Mathlib: `leanprover/lean4:v4.36.0`
+- Lean 4.36.0: `/home/tmt/.elan/toolchains/leanprover--lean4---v4.36.0`
+- Lean workspace chính:
+  `/home/tmt/lean_workspace`
+- Mathlib build hiện có:
+  `/home/tmt/lean_workspace/.lake/packages/mathlib/.lake/build/lib/lean`
+- Mã nguồn Mathlib:
+  `/home/tmt/lean_workspace/.lake/packages/mathlib/Mathlib`
+
+Không clone hoặc download thêm. Dùng duy nhất workspace
+`/home/tmt/lean_workspace` để tránh tạo bản Mathlib trùng lặp.
+
+Chạy file scratch bằng environment của Lake và dùng đúng toolchain pinned:
+
+```bash
+cd /home/tmt/lean_workspace
+lake env lean /data/Harness/leanContribution_harness/tmp/tmp.lean
+```
+
+In ra toàn bộ Lean module search path:
+
+```bash
+cd /home/tmt/lean_workspace
+lake env printenv LEAN_PATH
+```
+
+Environment trong `/home/tmt/lean_workspace` là Lean 4.36.0. Nếu không cần pin
+chính xác cho harness, có thể dùng Lean 4.37.1 hiện hành, nhưng không mix `.olean` hoặc dependencies build
+giữa hai toolchain. Khi tạo work item thực tế, pin cùng một Lean và Mathlib
+revision trong `lean-toolchain`/Lake manifest của work item hoặc external
+Mathlib fork.
+
 ## Report
 
 Mỗi lần verify ghi hai file:
