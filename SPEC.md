@@ -1,72 +1,124 @@
-# Lean Contribution Harness (LCH): Specification v0.2 (draft)
+# Lean Contribution Harness (LCH): Specification v0.3 (draft)
 
-## 1. Goal
+## 1. Goals
 
-Get small, useful contributions merged into Mathlib, and build only the tooling that this work shows to be necessary.
+1. **Contribute:** get small, useful contributions merged into Mathlib.
+2. **Learn:** understand Lean 4 and Mathlib well enough to write and defend those contributions.
 
-LCH is a standalone project. It does not depend on Math_harness. Math_harness may call the `lch` CLI, never the reverse.
+The two are measured separately. Merged PRs measure contribution. Explain-backs (section 5) are the evidence of learning. Lines of code, completed phases and proof success rates measure neither.
 
-**Success:** merged PRs. Lines of code, completed phases and proof success rates are not success measures.
+**Tooling principle:** build nothing until real work shows the need.
 
-**Non-goals for v0.2:** agent orchestration, multiple agent roles, workflow state machine, database, declaration index, web UI, domain packs.
+LCH is standalone. It does not depend on Math_harness. Math_harness may call the `lch` CLI, never the reverse.
 
-**Learning goal:** the harness is also a way to understand Lean 4 and contribute to it, especially Mathlib. Learning is evaluated by the author's understanding and ability to explain the submitted work, not by the number of proofs verified or PRs opened.
+**Non-goals:** agent orchestration, multiple agent roles, workflow state machine, database, declaration index, web UI, domain packs.
 
 ## 2. Ground rules (Mathlib AI policy)
 
-Source: https://mathlib.org/contribute/index.html (read 2026-12-23). Re-read it before every PR; upstream wins over this file.
+Source: https://mathlib.org/contribute/index.html (read 2026-12-25). Re-read it before every PR; upstream wins over this file.
 
-- The author writes PR descriptions, issues and all Zulip/GitHub comments. LCH never drafts them.
-- AI use is disclosed in the PR: which tools and how. Substantial generated code gets the `LLM-generated` label.
+- The author writes PR descriptions, issues and all Zulip/GitHub comments. LCH never drafts them. (This is stricter than upstream in places.)
+- AI use is disclosed in the PR description: which tools and how.
+- Substantial LLM-generated code gets the `LLM-generated` label.
 - The author understands all submitted code and can justify each design decision without AI.
+- For the first three PRs, the author writes the initial proof; an agent may explain concepts, suggest lemmas and comment on drafts, but it does not generate the submitted proof as a replacement for the author's work.
+- Discuss on Zulip before opening a PR. Low-quality LLM-produced PRs may be closed without comment, and repeat cases can lead to a ban.
 - Nothing is pushed or submitted automatically.
 
-## 3. Tooling
+## 3. Mathlib workflow (no custom tooling)
+
+Contributions to Mathlib are developed **directly in a Mathlib fork**, in the target file, with that file's imports. This avoids import cycles and avoids translating a proof from a separate layout.
 
 | Need | Choice |
 |---|---|
-| Goals, diagnostics, lemma search | `lean-lsp-mcp` (existing) |
-| Proof assistance | Any coding agent; its output is untrusted |
-| Verification | `lch verify` (the only thing we build) |
+| Goals, diagnostics, lemma search | `lean-lsp-mcp` |
+| Verification | Local build of the changed modules, `#print axioms`, then Mathlib CI |
 | History | Git |
 
-## 4. `lch verify`
+**AI use while learning:** for the first three PRs the author writes the proof. An agent may explain concepts, suggest lemmas and comment on drafts.
 
-### 4.1 Work item layout
+## 4. `lch verify` (conditional)
+
+### 4.1 When to build it
+
+Build it only when at least one of these has happened twice:
+
+- A proof from an untrusted agent needed to be accepted and manual checking was not enough.
+- Work in a separate repository (outside Mathlib) needed a repeatable verification record.
+
+Until one of these conditions is met, this section is a design note and `lch verify` is not an implementation milestone.
+
+### 4.2 Threat model
+
+`Solution.lean` is **untrusted and possibly adversarial**: it may try to change the statement, add axioms, bypass the kernel, or write files during the build. The author, the pinned toolchain, the pinned dependencies, the checker and the operating system are trusted.
+
+### 4.3 Layout
 
 ```text
 items/<name>/
   item.md          source, informal statement, assumptions
-  Statement.lean   def Goal : Prop, plus any local definitions it needs
-  Solution.lean    proof; agents may edit only this file
-  Check.lean       theorem check : Goal := <solution name>
-  statement.lock   hashes of Statement.lean and Check.lean
+  Challenge.lean   trusted: definitions and theorems ending in sorry
+  Solution.lean    untrusted: the same theorems with proofs
+  config.json      trusted: theorem names, permitted axioms
 ```
 
-`Statement.lean` imports only Mathlib. The author writes or reviews it, then locks it. Changing a lock is a separate, human-made commit.
+`Challenge.lean` imports only Mathlib. The author writes or reviews it.
 
-### 4.2 Gates
+### 4.4 Trusted base
 
-All gates are required.
+`lch verify <item> --base <commit>`
 
-1. **Lock:** current hashes match `statement.lock`.
-2. **Build:** clean build in an isolated container, pinned toolchain and Mathlib commit, no secrets, no network during the build (dependencies fetched beforehand).
-3. **Axioms:** `#print axioms check` lists only `propext`, `Classical.choice`, `Quot.sound`. Anything else, including `sorryAx`, fails.
-4. **Replay:** the compiled environment is re-checked independently. Phase 0 decides between `leanchecker` and `comparator`.
+- `Challenge.lean`, `config.json`, `lakefile`, `lean-toolchain` and the Lake manifest are read from `<commit>`, not from the working tree.
+- The author chooses `<commit>`. An agent cannot set or move it.
+- Any difference outside `Solution.lean` and `item.md` fails the run.
 
-### 4.3 Output
+This replaces `statement.lock`: a lock file an agent can rewrite protects nothing.
 
-`report.json` and `report.md`: commit, toolchain, Mathlib revision, file hashes, command, each gate's result and log.
+### 4.5 Checker
 
-Exit code: `0` pass, `1` fail, `2` inconclusive (timeout, missing tool, crash). Inconclusive is never pass.
+Use [`comparator`](https://github.com/leanprover/comparator); `lch` is a thin wrapper around it. It compares the statements in Challenge and Solution, enforces the permitted axioms (`propext`, `Classical.choice`, `Quot.sound`) and replays the solution into the Lean kernel.
 
-### 4.4 What a pass does not mean
+Requirements: `landrun` (Linux sandbox) and a `lean4export` version matching the toolchain.
 
-It does not show that `Goal` matches the intended mathematics, or that the code is fit for Mathlib.
+`leanchecker` is not used as the main gate: it replays with Lean's own kernel and does not check that the statement is the intended one.
+
+### 4.6 Build environment
+
+Isolated container, pinned toolchain and Mathlib commit, dependencies fetched beforehand, no network, no secrets, everything outside the build output read-only.
+
+### 4.7 Output
+
+`report.json`: base commit, solution hash, toolchain, Mathlib revision, checker version, container image digest, command, result, log.
+
+Exit code: `0` pass, `1` fail, `2` inconclusive (timeout, out of memory, missing tool, crash). Inconclusive is never pass.
+
+### 4.8 What a pass does not mean
+
+It does not show that the statement matches the intended mathematics, or that the code is fit for Mathlib. A second independent kernel is not required in this version.
+
+### 4.9 Acceptance tests
+
+| Planted fault | Expected |
+|---|---|
+| Valid proof | pass |
+| `sorry` in the proof | fail |
+| Custom `axiom` used by the proof | fail |
+| Proof using `native_decide` | fail |
+| Weaker statement in Solution | fail |
+| Extra hypothesis added in Solution | fail |
+| Challenge edited in the working tree | fail |
+| Macro in Solution that rewrites the theorem | fail |
+| Declaration added while skipping the kernel | fail |
+| Solution writes to a trusted file during build | fail, file unchanged |
+| Syntax or type error | fail |
+| Time or memory limit exceeded | inconclusive |
+| Checker missing | inconclusive |
+
+If `lch verify` is later built, it is done only when all tests behave as expected from a clean checkout.
 
 ## 5. Manual review
 
-Recorded in `item.md` before any PR:
+Completed before any PR and kept in a note outside the PR:
 
 - [ ] Each hypothesis is needed, or the reason for keeping it is stated.
 - [ ] The hypotheses are satisfiable: at least one concrete instance compiles.
@@ -74,37 +126,28 @@ Recorded in `item.md` before any PR:
 - [ ] No equivalent declaration found; search queries and Mathlib commit recorded.
 - [ ] Name, module and generality follow neighbouring code.
 - [ ] I can explain every line without AI.
-- [ ] Explain-back recorded: I summarized the relevant Lean/Mathlib concepts, the statement and proof design, and the design decisions in my own words.
-- [ ] Open questions and any unresolved reviewer concerns are recorded for later study.
+- [ ] Explain-back: I summarized the concepts, statement, proof design and design decisions in my own words.
+- [ ] Open questions and unresolved reviewer concerns recorded.
 
-## 6. Acceptance tests for `lch verify`
+## 6. Plan
 
-| Planted fault | Expected |
-|---|---|
-| Valid proof | pass |
-| `sorry` in the proof | fail (axioms) |
-| Custom `axiom` used by the proof | fail (axioms) |
-| Proof using `native_decide` | fail (axioms) |
-| `Goal` weakened after locking | fail (lock) |
-| Extra hypothesis added to `check` | fail (lock) |
-| Syntax or type error | fail (build) |
-| Build exceeds time limit | inconclusive |
+**Phase 0: first lemma.**
+1. Audit a candidate area and pick one small gap.
+2. Ask on Zulip in your own words.
+3. Write the initial proof in the fork yourself, complete section 5, open a PR.
+4. Note where time went and what reviewers corrected.
 
-v0.2 is done when all eight behave as expected from a clean checkout.
+If no suitable gap is confirmed within two weeks, change area or ask on Zulip for a suggested task.
 
-## 7. Plan
+**Alongside: review others' PRs.** Start with one small PR a week. It builds knowledge of Mathlib conventions without waiting for your own review.
 
-**Phase 0: one real lemma.** Pick a small gap in an existing theory. Ask on Zulip in your own words. Verify by hand, then open a PR. Note where time went and what reviewers corrected.
+**Phase 1: repeat.** Submit two more PRs. Each initial proof is written by the author.
 
-**Phase 1: `lch verify`.** Implement section 4 and pass section 6. It can start while the PR waits for review.
-
-**Phase 2: decide.** After three submitted PRs, list the repeated pain points. Automate one only if it occurred at least twice. If none did, stop building.
+**Phase 2: decide.** After three submitted PRs, list the repeated pain points. Automate a pain point only if it occurred at least twice. Build section 4 only if section 4.1 is met. Otherwise stop building.
 
 Default home for work that does not fit Mathlib: a separate repository that depends on it.
 
-## 8. Open decisions
+## 7. Open decisions
 
 - First lemma (candidate areas: quantile functions, couplings; gap not yet audited).
-- Replay tool.
-- CLI language.
-- Container image.
+- CLI language and container image (only if section 4 is built).
