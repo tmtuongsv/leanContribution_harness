@@ -150,4 +150,5 @@ Default home for work that does not fit Mathlib: a separate repository that depe
 ## 7. Open decisions
 
 - First lemma (candidate areas: quantile functions, couplings; gap not yet audited).
-- CLI language and container image (only if section 4 is built).
+- CLI language: Rust.
+- Container image (only if section 4 is built).
