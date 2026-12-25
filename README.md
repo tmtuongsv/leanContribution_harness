@@ -398,6 +398,10 @@ Mở VS Code từ cùng terminal để extension kế thừa environment:
 code /data/Harness/leanContribution_harness
 ```
 
+Nếu VS Code đã mở trước khi `.bashrc` được nạp, Lean server giữ environment
+cũ. Đóng toàn bộ cửa sổ VS Code, rồi mở lại bằng terminal đã chạy `source ~/.bashrc`.
+Trong VS Code, chạy **Lean: Restart Server** nếu diagnostic chưa cập nhật.
+
 ## Report
 
 Mỗi lần verify ghi hai file:

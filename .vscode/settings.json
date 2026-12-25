@@ -1,0 +1,6 @@
+{
+  "lean4.envPathExtensions": [
+    "/home/tmt/.elan/bin"
+  ],
+  "lean4.automaticallyBuildDependencies": false
+}
