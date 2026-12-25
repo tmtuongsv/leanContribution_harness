@@ -1,0 +1,11 @@
+name = "leanContribution_harness"
+version = "0.1.0"
+packagesDir = "/home/tmt/lean_workspace/.lake/packages"
+
+[[require]]
+name = "mathlib"
+path = "/home/tmt/lean_workspace/.lake/packages/mathlib"
+
+[[lean_lib]]
+name = "Harness"
+globs = "all"

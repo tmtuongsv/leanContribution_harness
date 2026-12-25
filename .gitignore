@@ -4,6 +4,7 @@
 /items/*/report/
 /items/*/.lake/
 /.lake/
+/lake-manifest.json
 /.cache/
 *.olean
 
